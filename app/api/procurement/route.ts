@@ -41,7 +41,7 @@ export async function POST(req:Request){
   const text=await req.text();if(text.length>100000)return json({error:'Richiesta troppo grande.'},413);
   const body=JSON.parse(text);
   if(body.action==='login'){
-   if(!authConfigured())return json({error:'Configura una password riservata di almeno 16 caratteri.'},503);
+   if(!authConfigured())return json({error:'Configura una password riservata di almeno 6 caratteri.'},503);
    if(!allowLogin(req))return json({error:'Troppi tentativi. Riprova tra 15 minuti.'},429);
    if(typeof body.password!=='string'||!correctPassword(body.password))return json({error:'Password non valida.'},401);
    return json({ok:true},200,{'Set-Cookie':sessionCookie()});

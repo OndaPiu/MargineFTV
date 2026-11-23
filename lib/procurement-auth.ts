@@ -2,7 +2,7 @@ import {createHmac,randomBytes,timingSafeEqual,createHash} from 'node:crypto';
 const COOKIE='procurement_session';
 function password(){return process.env.PROCUREMENT_ACCESS_PASSWORD||'';}
 function sign(value:string){return createHmac('sha256',password()).update(value).digest('hex');}
-export function authConfigured(){return password().length>=16;}
+export function authConfigured(){return password().length>=6;}
 export function correctPassword(value:string){
  if(!authConfigured())return false;
  return timingSafeEqual(createHash('sha256').update(value).digest(),createHash('sha256').update(password()).digest());
