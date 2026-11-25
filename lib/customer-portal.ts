@@ -1,0 +1,25 @@
+import type {Job} from './procurement';
+
+export type PortalConfig={token:string;enabled:boolean;plannedDate:string;customerNote:string;updatedAt:string};
+export type InstallationStage={id:string;title:string;state:'done'|'active'|'pending';detail:string};
+export type InstallationView={customerName:string;title:string;summary:string;plannedDate:string;completedDate:string;customerNote:string;updatedAt:string;stages:InstallationStage[]};
+
+// This explicit projection is the only information exposed to the customer.
+export function installationView(job:Job,practice:{name?:unknown},config:Pick<PortalConfig,'plannedDate'|'customerNote'|'updatedAt'>,jobUpdatedAt:string):InstallationView{
+ const delivered=job.orders.length>0&&job.orders.every(o=>o.status==='Consegnato');
+ const ordered=job.orders.some(o=>o.status!=='Da ordinare');
+ const worksDone=job.works==='Conclusi',connectionDone=job.connection==='Completata';
+ return {
+  customerName:typeof practice.name==='string'?practice.name:'La tua installazione',
+  title:worksDone&&connectionDone?'Lavori e allaccio completati':worksDone?'Lavori conclusi':job.works==='In corso'?'La tua installazione è in corso':'Prepariamo la tua installazione',
+  summary:worksDone&&connectionDone?'Le attività di installazione e la procedura di allaccio risultano completate.':worksDone?'L’installazione è conclusa. Puoi seguire qui anche lo stato della procedura di allaccio.':'In questa pagina trovi gli avanzamenti comunicati dal team Onda. Il link rimane sempre lo stesso.',
+  plannedDate:config.plannedDate,completedDate:worksDone?job.completedDate||'':'',customerNote:config.customerNote,
+  updatedAt:[config.updatedAt,jobUpdatedAt].filter(Boolean).sort().at(-1)||'',
+  stages:[
+   {id:'preparation',title:'Presa in carico',state:'done',detail:'La commessa è stata aperta dal nostro team.'},
+   {id:'materials',title:'Materiali',state:delivered?'done':ordered?'active':'pending',detail:delivered?'Tutti gli ordini registrati risultano consegnati.':ordered?'L’approvvigionamento dei materiali è in corso.':'L’approvvigionamento dei materiali deve essere avviato.'},
+   {id:'works',title:'Installazione',state:worksDone?'done':job.works==='In corso'?'active':'pending',detail:worksDone?'I lavori di installazione risultano conclusi.':job.works==='In corso'?'Il team sta eseguendo i lavori di installazione.':'I lavori di installazione devono ancora iniziare.'},
+   {id:'connection',title:'Procedura di allaccio',state:connectionDone?'done':job.connection==='Da aprire'?'pending':'active',detail:connectionDone?'La procedura di allaccio risulta completata.':job.connection==='Da aprire'?'La procedura di allaccio deve essere aperta.':job.connection==='Aperta'?'La procedura di allaccio è stata aperta.':'La procedura di allaccio è in lavorazione.'},
+  ],
+ };
+}

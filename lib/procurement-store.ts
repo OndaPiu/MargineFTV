@@ -47,6 +47,11 @@ export async function saveJob(job:Job){
  if(procurementReadOnly())throw new Error('Sezione in lavorazione: i salvataggi sono disabilitati.');
  return request('rpc/save_procurement_job',{method:'POST',body:JSON.stringify({p_job:job})});
 }
+export async function getJob(id:string):Promise<{job:Job;updatedAt:string}|null>{
+ const rows=await request('procurement_jobs?select=data,version,updated_at&id=eq.'+encodeURIComponent(id)+'&limit=1');
+ const row=rows[0];
+ return row?{job:{...row.data,version:row.version},updatedAt:row.updated_at}:null;
+}
 export async function sourceDocument(id:string){
  const c=await catalog();const document=c.documents.find(d=>d.id===id);
  if(!document||!local())return null;

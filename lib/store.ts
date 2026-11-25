@@ -6,6 +6,7 @@ async function request(path:string,init:RequestInit={}){const base=url();const k
 export async function allRecords(){return await request('records?select=id,kind,data,version&order=id.asc') as Row[]}
 export async function allEvents(){return await request('events?select=id,source,summary,created_at&order=created_at.desc&limit=20') as {id:string;source:string;summary:string;created_at:string}[]}
 export async function getSetting(name:string){const rows=await request(`settings?select=value&key=eq.${encodeURIComponent(name)}&limit=1`) as {value:string}[];return rows[0]?.value??null}
+export async function initializeSetting(name:string,value:string){await request('settings?on_conflict=key',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({key:name,value})})}
 export async function upsertRecords(rows:Row[]){if(rows.length)await request('records?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)})}
 export async function insertEvent(source:string,summary:string){await request('events',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:crypto.randomUUID(),source,summary,created_at:new Date().toISOString()})})}
 export async function setSetting(name:string,value:string){await request('settings?on_conflict=key',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({key:name,value})})}
