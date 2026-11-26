@@ -29,6 +29,17 @@ test('moves the unpaid balance after each installment without duplicating billed
   assert.deepEqual(amounts([feb,mar,may],p),[['2026-02-15',300_000],['2026-03-20',400_000],['2026-05-10',200_000]]);
 });
 
+test('both margins follow the latest linked positive invoice and keep their fallback', () => {
+  const p={...practice,marginDate:'2026-10-01'};
+  const credit=invoice('credit','2027-01-05',-100_000);
+  const unrelated=invoice('other','2027-02-01',400_000,{practiceId:'other'});
+  for(const mode of ['margin','secondMargin']){
+    assert.equal(reportEntries([p],mode,[first,second,credit,unrelated])[0].date,'2026-12-01');
+    assert.equal(reportEntries([p],mode,[])[0].date,'2026-10-01');
+    assert.equal(reportEntries([{...p,marginDate:''}],mode,[])[0].date,'2026-12-04');
+  }
+});
+
 test('forecasts the probability-weighted contract and moves it when the close date changes', () => {
   assert.deepEqual(amounts([]), [['2026-12-04', 1_200_000]]);
   assert.deepEqual(amounts([], { ...practice, closeDate: '2026-11-01' }), [['2026-12-06', 1_200_000]]);

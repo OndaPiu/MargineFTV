@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '../components/ui/dialog';
-import {applyPracticeStatusRules,calculatedSecondMarginPercent,money,metrics,missing,practiceStatus,withUpdatedExcelContract,usesAutomaticCost,withUpdatedCost,type Practice,type Invoice} from '../lib/model';
+import {applyPracticeStatusRules,calculatedSecondMarginPercent,latestInvoiceDate,money,metrics,missing,practiceStatus,withUpdatedExcelContract,usesAutomaticCost,withUpdatedCost,type Practice,type Invoice} from '../lib/model';
 import {measures} from '../lib/reference';
 export default function Editor({practice,version,invoices=[],onClose,onSave,onDelete}:{practice:Practice;version:number;invoices?:Invoice[];onClose:()=>void;onSave:(p:Practice,v:number)=>Promise<void>;onDelete?:(p:Practice)=>Promise<void>}){
  const contractDescription=(value:string)=>{const code=value.trim();if(!code)return '';const normalized=code.replace(/^CONN-/i,'');const parts=normalized.split('-');return parts.length>1?parts.slice(0,-1).join('-'):normalized};
@@ -14,11 +14,12 @@ export default function Editor({practice,version,invoices=[],onClose,onSave,onDe
   const monetary=['amount','cost','taxable','commission'].includes(key);
   const calculatedTaxable=m.contract==null?null:Math.round(m.contract/1.1);
   const calculatedPercent=calculatedSecondMarginPercent({...p,taxable:calculatedTaxable});
-  const value=key==='taxable'?calculatedTaxable
+  const invoiceDate=latestInvoiceDate(invoices);
+  const value=key==='marginDate'&&invoiceDate?invoiceDate:key==='taxable'?calculatedTaxable
    :key==='cost'&&!p.historical?m.cost
    :key==='secondMarginPercent'&&calculatedPercent!=null?calculatedPercent
    :key==='commission'&&p.commission==null?m.commission:p[key];
-  return <label className="field" key={key}>{label}<input type={type} step={type==='number'?'any':undefined} disabled={locked} value={value==null?'':monetary?Number(value)/100:String(value)} onChange={e=>{
+  return <label className="field" key={key}>{label}<input type={type} step={type==='number'?'any':undefined} disabled={locked||(key==='marginDate'&&Boolean(invoiceDate))} value={value==null?'':monetary?Number(value)/100:String(value)} onChange={e=>{
    const raw=e.target.value.replace(',','.');
    const nextValue=numeric||monetary?raw===''?null:Math.round(Number(raw)*(monetary?100:1000))/(monetary?1:1000):e.target.value;
    const next={...p,[key]:nextValue};

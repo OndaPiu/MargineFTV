@@ -92,11 +92,12 @@ export function calculatedSecondMarginPercent(p:Practice){const m=metrics(p);ret
 export function missing(p:Practice){return [!p.agent&&'Agente',!p.measure&&'Misura',p.probability==null&&'Probabilità',!p.description&&'Descrizione',!p.contractCode&&'Riferimento Enerp',...p.review].filter(Boolean) as string[];}
 const reportEntryBase=(p:Practice)=>({practiceId:p.id,measure:p.measure||'Da classificare',kind:p.kind});
 
-export function reportEntries(practices:Practice[],mode:'contract'|'margin'|'secondMargin'){
+export function latestInvoiceDate(invoices:Invoice[]){return invoices.filter(i=>i.total>0).map(i=>validDateKey(i.date)).filter(Boolean).sort().at(-1)||'';}
+export function reportEntries(practices:Practice[],mode:'contract'|'margin'|'secondMargin',invoices:Invoice[]=[]){
  return practices.flatMap(p=>{
   const amount=metrics(p)[mode];
   if(amount==null)return [];
-  const date=mode==='contract'?p.closeDate:p.marginDate||forecastDate(p);
+  const date=mode==='contract'?p.closeDate:latestInvoiceDate(invoices.filter(i=>i.practiceId===p.id))||p.marginDate||forecastDate(p);
   return [{...reportEntryBase(p),date,amount}];
  });
 }
