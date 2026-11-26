@@ -130,7 +130,10 @@ export function revenueReportEntries(practices:Practice[],invoices:Invoice[]){
   const contract=metrics(p).contract;
   const billed=actual.reduce((total,row)=>total+row.amount,0);
   if(contract!=null&&contract>billed){
-   actual.push({...base,date:forecastDate(p),amount:contract-billed});
+   const latest=actual.filter(row=>row.amount>0).map(row=>validDateKey(row.date)).filter(Boolean).sort().at(-1);
+   const next=latest?new Date(latest+'T00:00:00Z'):null;
+   if(next){next.setUTCDate(1);next.setUTCMonth(next.getUTCMonth()+1);}
+   actual.push({...base,date:next?next.toISOString().slice(0,10):forecastDate(p),amount:contract-billed});
   }
   return actual;
  });

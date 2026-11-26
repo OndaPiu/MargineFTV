@@ -19,15 +19,25 @@ const last = invoice('300-3', '2026-12-10', 400_000);
 const amounts = (invoices, p = practice) =>
   revenueReportEntries([p], invoices).map(({ date, amount }) => [date, amount]);
 
+test('moves the unpaid balance after each installment without duplicating billed amounts', () => {
+  const p={...practice,amount:900_000,probability:100};
+  const feb=invoice('300-feb','2026-02-15',300_000);
+  const mar=invoice('300-mar','2026-03-20',400_000);
+  const may=invoice('300-may','2026-05-10',200_000);
+  assert.deepEqual(amounts([feb],p),[['2026-02-15',300_000],['2026-03-01',600_000]]);
+  assert.deepEqual(amounts([feb,mar],p),[['2026-02-15',300_000],['2026-03-20',400_000],['2026-04-01',200_000]]);
+  assert.deepEqual(amounts([feb,mar,may],p),[['2026-02-15',300_000],['2026-03-20',400_000],['2026-05-10',200_000]]);
+});
+
 test('forecasts the probability-weighted contract and moves it when the close date changes', () => {
   assert.deepEqual(amounts([]), [['2026-12-04', 1_200_000]]);
   assert.deepEqual(amounts([], { ...practice, closeDate: '2026-11-01' }), [['2026-12-06', 1_200_000]]);
 });
 
-test('allocates each invoice and leaves only the remainder on the forecast date', () => {
-  assert.deepEqual(amounts([first]), [['2026-11-18', 400_000], ['2026-12-04', 800_000]]);
+test('allocates each invoice and moves the remainder to the month after the latest invoice', () => {
+  assert.deepEqual(amounts([first]), [['2026-11-18', 400_000], ['2026-12-01', 800_000]]);
   assert.deepEqual(amounts([first, second]), [
-    ['2026-11-18', 400_000], ['2026-12-01', 400_000], ['2026-12-04', 400_000],
+    ['2026-11-18', 400_000], ['2026-12-01', 400_000], ['2027-01-01', 400_000],
   ]);
   assert.deepEqual(amounts([first, second, last]), [
     ['2026-11-18', 400_000], ['2026-12-01', 400_000], ['2026-12-10', 400_000],
@@ -37,7 +47,7 @@ test('allocates each invoice and leaves only the remainder on the forecast date'
 test('credit notes reduce actuals and reopen a forecast, while overbilling creates no negative forecast', () => {
   const credit = invoice('300-4', '2026-12-12', -100_000);
   assert.deepEqual(amounts([first, second, last, credit]).slice(-2), [
-    ['2026-12-12', -100_000], ['2026-12-04', 100_000],
+    ['2026-12-12', -100_000], ['2027-01-01', 100_000],
   ]);
   assert.deepEqual(amounts([invoice('300-5', '2026-11-18', 1_300_000)]), [['2026-11-18', 1_300_000]]);
 });
@@ -47,7 +57,7 @@ test('includes linked actuals without an estimate and ignores unlinked invoices'
     ['2026-11-18', 400_000],
   ]);
   assert.deepEqual(amounts([first], { ...practice, closeDate: '' }), [
-    ['2026-11-18', 400_000], ['', 800_000],
+    ['2026-11-18', 400_000], ['2026-12-01', 800_000],
   ]);
 });
 
@@ -65,7 +75,7 @@ test('keeps historical documents, replaces Excel duplicates, and recalculates th
   };
   const excelDuplicate = invoice('300-1', '2026-10-18', 400_000, { source: 'Excel' });
   assert.deepEqual(amounts([excelDuplicate, first], historical), [
-    ['2026-11-18', 400_000], ['2026-10-19', 200_000], ['2025-10-18', 100_000], ['2026-12-04', 500_000],
+    ['2026-11-18', 400_000], ['2026-10-19', 200_000], ['2025-10-18', 100_000], ['2026-12-01', 500_000],
   ]);
   assert.deepEqual(['contract', 'margin', 'secondMargin'].map(mode => reportEntries([historical], mode)[0].amount),
     [1_200_000, 400_000, 304_000]);
@@ -82,7 +92,7 @@ test('an edited Excel probability changes the contract and residual while retain
   const reopened = JSON.parse(JSON.stringify(edited));
   assert.equal(metrics(reopened).contract, 1_920_000);
   assert.equal(reportEntries([reopened], 'contract')[0].amount, 1_920_000);
-  assert.deepEqual(amounts([first], reopened), [['2026-11-18', 400_000], ['2026-12-04', 1_520_000]]);
+  assert.deepEqual(amounts([first], reopened), [['2026-11-18', 400_000], ['2026-12-01', 1_520_000]]);
   assert.deepEqual(reopened.historical, excel.historical);
   assert.equal(metrics(reopened).margin, 240_000);
   assert.equal(metrics(reopened).secondMargin, 144_000);
