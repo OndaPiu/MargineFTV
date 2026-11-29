@@ -1,8 +1,8 @@
 import {z} from 'zod';
 import {authorized,authConfigured,correctPassword,sessionCookie,clearSessionCookie,sameOrigin,allowLogin} from '../../../lib/procurement-auth';
 import {allRecords} from '../../../lib/store';
-import {allJobs,catalog,localPreview,saveJob,updateCatalogOffer,CatalogUpdateError} from '../../../lib/procurement-store';
-import {offerMutation,catalogEditingEnabled} from '../../../lib/procurement-catalog-edit';
+import {allJobs,catalog,localPreview,saveJob,updateCatalogOffer,createCatalogSupplier,createCatalogOffer,CatalogUpdateError} from '../../../lib/procurement-store';
+import {offerChanges,offerMutation,catalogEditingEnabled} from '../../../lib/procurement-catalog-edit';
 import {eligiblePractice,validateJob,validateMaterialChanges,withCompletionDate,type OperationalInvoice,type OperationalPractice,type Job} from '../../../lib/procurement';
 import {romeDate} from '../../../lib/model';
 import {realPreviewEnabled,realPreviewData} from '../../../lib/procurement-preview';
@@ -52,6 +52,17 @@ export async function POST(req:Request){
    if(!catalogEditingEnabled())return json({error:'I salvataggi del catalogo non sono ancora abilitati.'},403);
    const input=offerMutation.parse(body.mutation);
    return json({offer:await updateCatalogOffer(input.id,input.expected,input.changes)});
+  }
+  if(body.action==='create-supplier'){
+   if(!catalogEditingEnabled())return json({error:'I salvataggi del catalogo non sono ancora abilitati.'},403);
+   const name=z.string().trim().min(1).max(200).parse(body.name);
+   return json({supplier:await createCatalogSupplier('supplier:manual:'+crypto.randomUUID(),name)});
+  }
+  if(body.action==='create-offer'){
+   if(!catalogEditingEnabled())return json({error:'I salvataggi del catalogo non sono ancora abilitati.'},403);
+   const input=offerChanges.parse(body.offer);
+   if(!input.supplierId)throw new Error('Seleziona un fornitore.');
+   return json({offer:await createCatalogOffer({...input,id:'offer:manual:'+crypto.randomUUID()})});
   }
   if(body.action==='save-job'){
    if(procurementReadOnly())return json({error:'Sezione in lavorazione: le prove non vengono salvate.'},403);

@@ -19,11 +19,17 @@ export class CatalogUpdateError extends Error{
 export async function updateCatalogOffer(id:string,expected:Record<string,unknown>,changes:unknown):Promise<Offer>{
  return request('rpc/update_procurement_offer',{method:'POST',body:JSON.stringify({p_offer_id:id,p_expected:expected,p_changes:changes})});
 }
+export async function createCatalogSupplier(id:string,name:string){return request('rpc/create_procurement_supplier',{method:'POST',body:JSON.stringify({p_id:id,p_name:name})});}
+export async function createCatalogOffer(offer:unknown){return request('rpc/create_procurement_offer',{method:'POST',body:JSON.stringify({p_offer:offer})});}
 async function request(resource:string,init:RequestInit={}){
  const base=process.env.SUPABASE_URL?.replace(/\/$/,'');const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!base||!key)throw new Error('Archivio commesse non configurato.');
  const res=await fetch(base+'/rest/v1/'+resource,{...init,headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',...init.headers},cache:'no-store'});
  if(!res.ok){
+  if(resource==='rpc/create_procurement_supplier'||resource==='rpc/create_procurement_offer'){
+   const problem=await res.json().catch(()=>null) as {message?:unknown}|null;
+   throw new CatalogUpdateError(typeof problem?.message==='string'?problem.message:'Creazione non disponibile. Verifica l’aggiornamento dell’archivio.',res.status===400?400:503);
+  }
   if(resource==='rpc/update_procurement_offer'||resource==='rpc/save_procurement_job'){
    if(resource==='rpc/save_procurement_job'){
     if(res.status===409){const problem=await res.json().catch(()=>null) as {message?:unknown}|null;throw new CatalogUpdateError(typeof problem?.message==='string'&&problem.message.startsWith('Il prezzo del listino')?problem.message:'La commessa è cambiata. Ricarica i dati prima di salvare.',409);}
