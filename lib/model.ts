@@ -8,6 +8,7 @@ export type Practice = {
  historical:null|{contract:number; cost:number; margin:number; commission:number; secondMargin:number|null};
  recalculateExcelContract?:boolean;
  costMode?:'automatic'|'manual';
+ costSource?:'commessa';
  revenues:{date:string;amount:number;number:string;sourceRow:number}[]; row:number|null; review:string[];
 };
 export type Invoice={id:string;number:string;date:string;dueDate:string;customerCode:string;customerName:string;contractCode:string;total:number;net:number;tax:number;balance:number|null;paid:boolean|null;practiceId:string|null;source:'Excel'|'Enerp'|'Manuale';review:string[]};
@@ -79,9 +80,14 @@ export function metrics(p:Practice){
  if(p.historical){
   // Earlier saves could update the Excel inputs without enabling recalculation.
   const hasUpdatedContract=contract!=null&&contract!==p.historical.contract;
-  return p.source==='Excel'&&(p.recalculateExcelContract||hasUpdatedContract)
+  const historical=p.source==='Excel'&&(p.recalculateExcelContract||hasUpdatedContract)
    ?{...p.historical,contract}
    :p.historical;
+  if(p.costSource==='commessa'&&p.cost!=null&&historical.contract!=null){
+   const margin=historical.contract-p.cost;
+   return {...historical,cost:p.cost,margin,secondMargin:historical.commission==null?null:margin-historical.commission};
+  }
+  return historical;
  }
  const cost=contract==null?null:(usesAutomaticCost(p)?Math.round(contract*.8):p.cost);
  const margin=contract==null||cost==null?null:contract-cost;

@@ -53,3 +53,10 @@ test('keeps imported historical economics and manual costs intact', () => {
   assert.deepEqual(withUpdatedCost(historical, historical), historical);
   assert.equal(metrics(historical).margin, 250_000);
 });
+
+test('a job cost overrides the historical cost without changing the stored historical data', () => {
+  const historical = {...practice,source:'Excel',cost:650_000,costMode:'manual',costSource:'commessa',historical:{contract:1_150_000,cost:900_000,margin:250_000,commission:92_000,secondMargin:158_000}};
+  assert.deepEqual(metrics(historical),{contract:1_150_000,cost:650_000,margin:500_000,commission:92_000,secondMargin:408_000});
+  assert.equal(historical.historical.cost,900_000);
+  assert.equal(withUpdatedCost(historical,{...historical,amount:1_300_000}).cost,650_000);
+});
