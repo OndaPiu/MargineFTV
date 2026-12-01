@@ -2,7 +2,7 @@ import {isAcceptedStage} from './commercial-stage.mjs';
 export type Practice = {
  id:string; name:string; agent:string; state:string; practiceStatus:string; measure:string; kind:'R'|'S'; source:'Excel'|'Leadora'|'Manuale';
  acceptedDate?:string; acceptedAt?:string; acceptedDateSource?:'automatic'|'manual';
- customerCode:string; contractCode:string; contactId:string; description:string; customerType:string; partner:string; list:string;
+ customerCode:string; contractCode:string; contactId:string; customerEmail?:string; description:string; customerType:string; partner:string; list:string;
  power:number|null; storage:number|null; panel:string; battery:string; quantity:number|null;
  amount:number|null; probability:number|null; commission:number|null; closeDate:string; marginDate:string; cost:number|null; commissionRate:number|null; taxable:number|null; secondMarginPercent:number|null;
  historical:null|{contract:number; cost:number; margin:number; commission:number; secondMargin:number|null};
@@ -46,7 +46,7 @@ export function inactivePracticeStatus(value:unknown):boolean{return ['Persa','A
 export function applyPracticeStatusRules<T extends {practiceStatus?:string|null;probability:number|null;kind:'R'|'S'}>(p:T):T{const normalized=practiceStatus(p.practiceStatus);return {...p,practiceStatus:normalized,probability:inactivePracticeStatus(normalized)?0:p.probability,kind:inactivePracticeStatus(normalized)?'S':p.kind} as T;}
 const validDateKey=(value:unknown)=>{const s=String(value??'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return '';const d=new Date(s+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s?s:'';};
 export function obsoletePractice(p:Practice,today=new Date()){const closeKey=validDateKey(p.closeDate);if(!closeKey)return false;const end=new Date(today.getFullYear(),today.getMonth(),0);const endKey=`${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`;return practiceStatus(p.practiceStatus)==='Aperta'&&closeKey<=endKey;}
-export const blankPractice=(id:string):Practice=>({id,name:'',agent:'',state:'IN TRATTATIVA',practiceStatus:'Aperta',measure:'',kind:'S',source:'Manuale',customerCode:'',contractCode:'',contactId:'',description:'',customerType:'',partner:'',list:'',power:null,storage:null,panel:'',battery:'',quantity:1,amount:null,probability:null,commission:null,closeDate:'',marginDate:'',cost:null,commissionRate:8,taxable:null,secondMarginPercent:null,historical:null,revenues:[],row:null,review:[]});
+export const blankPractice=(id:string):Practice=>({id,name:'',agent:'',state:'IN TRATTATIVA',practiceStatus:'Aperta',measure:'',kind:'S',source:'Manuale',customerCode:'',contractCode:'',contactId:'',customerEmail:'',description:'',customerType:'',partner:'',list:'',power:null,storage:null,panel:'',battery:'',quantity:1,amount:null,probability:null,commission:null,closeDate:'',marginDate:'',cost:null,commissionRate:8,taxable:null,secondMarginPercent:null,historical:null,revenues:[],row:null,review:[]});
 export function weighted(p:Practice){return p.amount==null||p.probability==null?null:Math.round(p.amount*p.probability/100);}
 export function forecastDate(p:Practice){if(!p.closeDate)return '';const d=new Date(p.closeDate+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+35);return d.toISOString().slice(0,10);}
 export function withUpdatedExcelContract(previous:Practice,updated:Practice):Practice{
