@@ -10,6 +10,13 @@ export async function initializeSetting(name:string,value:string){await request(
 export async function upsertRecords(rows:Row[]){if(rows.length)await request('records?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)})}
 export async function insertEvent(source:string,summary:string){await request('events',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:crypto.randomUUID(),source,summary,created_at:new Date().toISOString()})})}
 export async function setSetting(name:string,value:string){await request('settings?on_conflict=key',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({key:name,value})})}
+export async function compareAndSetSettingRevision(name:string,expectedRevision:number,value:string){
+ // Versioned settings serialize revision first. Match this short JSON prefix atomically;
+ // putting the entire email text in a URL would exceed gateway limits for long templates.
+ if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new Error('Revisione non valida.');
+ const filter=(text:string)=>encodeURIComponent('"'+text.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"');
+ const rows=await request(`settings?key=eq.${filter(name)}&value=like.${filter('{"revision":'+expectedRevision+',*')}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({value})}) as {value:string}[];return rows.length===1;
+}
 export async function getRecord(id:string){const rows=await request(`records?select=id,kind,data,version&id=eq.${encodeURIComponent(id)}&limit=1`) as Row[];return rows[0]??null}
 export async function saveRecord(row:Row,expectedVersion?:number){const current=await getRecord(row.id);if(expectedVersion!=null&&(current?.version??0)!==expectedVersion)throw new Error('La pratica è cambiata. Ricarica prima di salvare.');const next={...row,version:(current?.version??0)+1};await upsertRecords([next]);return next}
 

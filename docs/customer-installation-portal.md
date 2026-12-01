@@ -17,6 +17,14 @@ Il token casuale di 256 bit è conservato nella tabella `settings`, protetta dal
 
 ## Email: da configurare prima dell'invio
 
+In **Commesse e acquisti → Testi email ai clienti** (`/commesse/testi-email`) si gestiscono oggetto e testo semplice di due modelli globali: primo invio e aggiornamento dello stato. La pagina e la relativa API richiedono la sessione riservata di Commesse e acquisti. Il collegamento è disponibile anche nel riquadro Pagina cliente di ogni commessa.
+
+I testi sono salvati in `settings`, chiave `customer-email-templates:v1`, con revisione e data di aggiornamento. Il salvataggio confronta atomicamente la revisione per evitare di sovrascrivere modifiche di altre sessioni. In modalità anteprima il salvataggio è disabilitato. La lettura iniziale propone due modelli senza scrivere nell'archivio.
+
+Segnaposto consentiti: `{{nome_cliente}}`, `{{link_installazione}}`, `{{stato}}`, `{{dettaglio_stato}}`, `{{data_installazione}}`, `{{messaggio_cliente}}`. Il link personale deve essere presente nel corpo di entrambi i modelli. L'anteprima utilizza dati fittizi e rende i contenuti come testo, senza eseguire HTML. I pulsanti permettono di inserire i segnaposto nel punto di scrittura. Salvare i testi non attiva link e non invia email. Il trasporto SMTP e le notifiche automatiche restano da collegare; il futuro destinatario è il campo `customerEmail` della pratica.
+
+Verifica: `node --experimental-strip-types --test tests/customer-email-templates.test.mjs` e, dopo la build, `node scripts/test-customer-email-templates.mjs` (archivio isolato, nessun invio).
+
 Questa prima versione **non invia email**. Mittente richiesto: `supportorisparmioenergetico@ondapiu.it`, casella Aruba. Il mittente sarà modificabile dalla configurazione senza cambiare i link cliente.
 
 Per il successivo collegamento SMTP servono:
