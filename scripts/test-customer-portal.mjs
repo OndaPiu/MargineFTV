@@ -53,10 +53,14 @@ try{
  result=await request('/api/customer-portal?jobId='+encodeURIComponent(job.id),{headers:{Cookie:cookie}});assert.equal(result.response.status,200);assert.equal(settings.size,0);assert.equal(result.data.path,null);
  const [first,second]=await Promise.all([save(),save()]);assert.equal(first.response.status,200);assert.equal(first.data.path,second.data.path);
  const path=first.data.path,publicPath='/api'+path;
+ const settingKey='customer-portal:'+job.id,legacy=JSON.parse(settings.get(settingKey));delete legacy.documentationStatus;settings.set(settingKey,JSON.stringify(legacy));
+ const writesBeforeRead=writes.length;
+ result=await request('/api/customer-portal?jobId='+encodeURIComponent(job.id),{headers:{Cookie:cookie}});assert.equal(result.data.documentationStatus,'Da inviare');assert.equal(result.data.path,path);assert.equal(writes.length,writesBeforeRead);
  result=await request(publicPath);assert.equal(result.response.status,404);
  result=await save({enabled:true});assert.equal(result.data.path,path);
  result=await request(publicPath);assert.equal(result.response.status,200);assert.equal(result.data.installation.customerName,'Cliente di prova');
  assert.equal(result.data.installation.stages.find(s=>s.id==='materials').state,'pending');
+ assert.equal(result.data.installation.stages.at(-1).id,'documentation');assert.equal(result.data.installation.stages.at(-1).state,'pending');
  assert.match(result.response.headers.get('cache-control'),/no-store/);
  assert.match(result.response.headers.get('x-robots-tag'),/noindex/);
  for(const secret of ['INTERNAL_SECRET','PRIVATE_SUPPLIER','PRIVATE_CODE','private@example.invalid','unitPriceCents','nominal','token'])assert.ok(!JSON.stringify(result.data).includes(secret),secret+' leaked');
@@ -64,14 +68,21 @@ try{
  result=await request('/api/installazione/'+identifier+'.'+(secret[0]==='A'?'B':'A')+secret.slice(1));assert.equal(result.response.status,404);
  result=await request('/api/installazione/invalid-token');assert.equal(result.response.status,404);
  result=await save({enabled:true,plannedDate:'2026-02-31'});assert.equal(result.response.status,400);
+ result=await save({enabled:true,documentationStatus:'Stato inesistente'});assert.equal(result.response.status,400);
  result=await save({enabled:true,customerNote:'<script>alert("x")</script>'});assert.equal(result.response.status,200);assert.equal(result.data.path,path);
  job.works='Conclusi';job.completedDate='2026-12-04';job.connection='Completata';job.orders=[{id:'order',supplierId:'PRIVATE_SUPPLIER',reference:'SECRET',status:'Consegnato'}];updatedAt='2026-12-04T12:00:00Z';
- result=await request(publicPath);assert.equal(result.data.installation.title,'Lavori e allaccio completati');assert.equal(result.data.installation.completedDate,'2026-12-04');assert.ok(result.data.installation.stages.every(s=>s.state==='done'));
+ result=await request(publicPath);assert.equal(result.data.installation.title,'Installazione e connessione completate');assert.equal(result.data.installation.completedDate,'2026-12-04');assert.ok(result.data.installation.stages.slice(0,-1).every(s=>s.state==='done'));assert.equal(result.data.installation.stages.at(-1).state,'pending');
+ result=await save({enabled:true,documentationStatus:'In preparazione'});assert.equal(result.response.status,200);assert.equal(result.data.path,path);assert.equal(result.data.preview.stages.at(-1).state,'active');
+ result=await request(publicPath);assert.equal(result.data.installation.stages.at(-1).state,'active');
+ result=await save({enabled:true,documentationStatus:'Inviata'});assert.equal(result.response.status,200);assert.equal(result.data.path,path);
+ result=await request('/api/customer-portal?jobId='+encodeURIComponent(job.id),{headers:{Cookie:cookie}});assert.equal(result.data.documentationStatus,'Inviata');
+ result=await save({enabled:true,customerNote:'Aggiornamento da una pagina precedente senza nuovo campo'});assert.equal(result.data.documentationStatus,'Inviata');
+ result=await request(publicPath);assert.ok(result.data.installation.stages.every(s=>s.state==='done'));
  const page=await fetch(base+path);assert.equal(page.status,200);const html=await page.text();assert.match(html,/noindex/);assert.match(html,/no-referrer/);
  result=await save({enabled:false});assert.equal(result.data.path,path);result=await request(publicPath);assert.equal(result.response.status,404);
  result=await save({enabled:true});assert.equal(result.data.path,path);result=await request(publicPath);assert.equal(result.response.status,200);
  assert.ok(writes.length>0&&writes.every(p=>p==='/rest/v1/settings'));
- console.log('PASS: access control, concurrent fixed-link creation, activation/revocation, current saved states, safe projection, dates and no commercial data writes.');
+ console.log('PASS: access control, fixed links, activation/revocation, saved document delivery states, legacy pages and clients, safe projection, dates and no commercial data writes.');
  if(process.env.PORTAL_TEST_HOLD==='1'){
   console.log('Fixture UI available at '+base+'/commesse and '+base+path);
   await new Promise(resolve=>process.once('SIGINT',resolve));

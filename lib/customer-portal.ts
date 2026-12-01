@@ -1,11 +1,16 @@
 import type {Job} from './procurement';
 
-export type PortalConfig={token:string;enabled:boolean;plannedDate:string;customerNote:string;updatedAt:string};
+export const documentationStatuses=['Da inviare','In preparazione','Inviata'] as const;
+export type DocumentationStatus=typeof documentationStatuses[number];
+export type PortalConfig={token:string;enabled:boolean;plannedDate:string;customerNote:string;documentationStatus?:DocumentationStatus;updatedAt:string};
 export type InstallationStage={id:string;title:string;state:'done'|'active'|'pending';detail:string};
 export type InstallationView={customerName:string;title:string;summary:string;plannedDate:string;completedDate:string;customerNote:string;updatedAt:string;stages:InstallationStage[]};
+export function documentationStage(status:DocumentationStatus='Da inviare'):InstallationStage{
+ return {id:'documentation',title:'Invio documentazione',state:status==='Inviata'?'done':status==='In preparazione'?'active':'pending',detail:status==='Inviata'?'La documentazione è stata inviata al cliente.':status==='In preparazione'?'Il team sta preparando la documentazione da inviare.':'La documentazione deve ancora essere inviata.'};
+}
 
 // This explicit projection is the only information exposed to the customer.
-export function installationView(job:Job,practice:{name?:unknown},config:Pick<PortalConfig,'plannedDate'|'customerNote'|'updatedAt'>,jobUpdatedAt:string):InstallationView{
+export function installationView(job:Job,practice:{name?:unknown},config:Pick<PortalConfig,'plannedDate'|'customerNote'|'updatedAt'|'documentationStatus'>,jobUpdatedAt:string):InstallationView{
  const delivered=job.orders.length>0&&job.orders.every(o=>o.status==='Consegnato');
  const ordered=job.orders.some(o=>o.status!=='Da ordinare');
  const worksDone=job.works==='Conclusi',connectionDone=job.connection==='Completata';
@@ -21,6 +26,7 @@ export function installationView(job:Job,practice:{name?:unknown},config:Pick<Po
    {id:'connection',title:'Procedura di connessione',state:connectionDone?'done':job.connection==='Da aprire'?'pending':'active',detail:connectionDone?'La procedura di connessione risulta completata.':job.connection==='Da aprire'?'La procedura di connessione deve essere aperta.':job.connection==='Aperta'?'La procedura di connessione è stata aperta.':'La procedura di connessione è in lavorazione.'},
    {id:'works',title:'Installazione in corso',state:worksDone?'done':job.works==='In corso'?'active':'pending',detail:worksDone?'I lavori di installazione risultano conclusi.':job.works==='In corso'?'Il team sta eseguendo i lavori di installazione.':'I lavori di installazione devono ancora iniziare.'},
    {id:'completion',title:'Installazione completata',state:worksDone?'done':'pending',detail:worksDone?'L’installazione è stata completata.':'L’installazione non è ancora stata completata.'},
+   documentationStage(config.documentationStatus),
   ],
  };
 }

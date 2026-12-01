@@ -18,9 +18,9 @@ export async function portalPreview(jobId:string,config:PortalConfig|null){
  if(!practice||practice.kind!=='practice')return null;
  return installationView(stored.job,practice.data,config||{plannedDate:'',customerNote:'',updatedAt:''},stored.updatedAt);
 }
-export async function savePortalConfig(jobId:string,changes:Pick<PortalConfig,'enabled'|'plannedDate'|'customerNote'>){
+export async function savePortalConfig(jobId:string,changes:Pick<PortalConfig,'enabled'|'plannedDate'|'customerNote'|'documentationStatus'>){
  // Ignore duplicate inserts, then read the winner: concurrent first activations keep one fixed link.
- await initializeSetting(settingKey(jobId),JSON.stringify({token:createPortalToken(jobId),enabled:false,plannedDate:'',customerNote:'',updatedAt:''}));
+ await initializeSetting(settingKey(jobId),JSON.stringify({token:createPortalToken(jobId),enabled:false,plannedDate:'',customerNote:'',documentationStatus:'Da inviare',updatedAt:''}));
  const existing=await portalConfig(jobId);
  if(!existing)throw new Error('Pagina cliente non disponibile.');
  const config={...existing,...changes,updatedAt:new Date().toISOString()};
