@@ -21,7 +21,7 @@ const backend=http.createServer(async(req,res)=>{
  }catch(e){res.writeHead(e.code==='PT409'||e.code==='23505'?409:400);res.end(JSON.stringify({message:e.message}));}
 });
 backend.listen(0,'127.0.0.1');await once(backend,'listening');
-const base='http://127.0.0.1:5196',password=randomBytes(32).toString('hex');const env={...process.env,NODE_ENV:'production',PROCUREMENT_ACCESS_PASSWORD:password,PROCUREMENT_MODE:'read-only',PROCUREMENT_JOBS_ENABLED:'1',SUPABASE_URL:'http://127.0.0.1:'+backend.address().port,SUPABASE_SERVICE_ROLE_KEY:'synthetic-job-key'};
+const base='http://127.0.0.1:5196',password=process.env.PROCUREMENT_TEST_PASSWORD||randomBytes(32).toString('hex');const env={...process.env,NODE_ENV:'production',PROCUREMENT_ACCESS_PASSWORD:password,PROCUREMENT_MODE:'read-only',PROCUREMENT_JOBS_ENABLED:'1',SUPABASE_URL:'http://127.0.0.1:'+backend.address().port,SUPABASE_SERVICE_ROLE_KEY:'synthetic-job-key'};
 for(const k of ['PROCUREMENT_CATALOG_GZIP_BASE64','PROCUREMENT_LOCAL_PREVIEW','PROCUREMENT_READ_ONLY_SOURCE_URL'])delete env[k];
 const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','5196'],{env,stdio:['ignore','pipe','pipe']});let logs='';child.stdout.on('data',c=>logs+=c);child.stderr.on('data',c=>logs+=c);
 try{
@@ -42,5 +42,23 @@ try{
  await db.query("update records set data=jsonb_set(data,'{paid}','true') where id='i1'");
  response=await post({...job,orders:[{...job.orders[0],status:'Ordinato'}],connection:'Aperta'});assert.equal(response.status,200);job=(await response.json()).job;assert.equal(job.version,3);
  assert.equal((await post({...job,materials:[]})).status,400);assert.equal((await post({...job,extras:[]})).status,400);assert.ok(!logs.includes(password));
- console.log(JSON.stringify({passed:true,checks:['Creazione commessa vinta senza filtro fase commerciale','Salvataggio su PostgreSQL con ruolo server','Prezzo canonico e riapertura materiali','Prezzi congelati dopo modifica e archiviazione catalogo','Conflitti e richieste non autorizzate','Incasso iniziale e blocco materiali ordinati']}));
+ const original=structuredClone(job),commercialBefore=(await db.query('select id,data from records order by id')).rows;
+ for(const status of ['Da ordinare','Ordinato','Consegnato']){
+  const mistaken={id:'mistake-'+status,supplierId:status==='Da ordinare'?'':'s1',reference:'Aggiunta per errore',status};
+  response=await post({...job,orders:[...job.orders,mistaken]});assert.equal(response.status,200);job=(await response.json()).job;
+  const reopened=(await get()).jobs.find(j=>j.id===job.id);assert.ok(reopened.orders.some(o=>o.id===mistaken.id));
+  response=await post({...reopened,orders:reopened.orders.filter(o=>o.id!==mistaken.id)});assert.equal(response.status,200);job=(await response.json()).job;
+  assert.deepEqual((await get()).jobs.find(j=>j.id===job.id).orders,original.orders);
+  for(const field of ['materials','extras','installments','connection','works','completedDate','notes'])assert.deepEqual(job[field],original[field],field+' changed during order removal');
+ }
+ response=await post({...job,orders:[]});assert.equal(response.status,200);job=(await response.json()).job;
+ assert.deepEqual((await get()).jobs.find(j=>j.id===job.id).orders,[]);
+ assert.deepEqual((await db.query('select id,data from records order by id')).rows,commercialBefore);
+ assert.equal((await post({...job,version:job.version-1,orders:original.orders})).status,409);
+ console.log(JSON.stringify({passed:true,checks:['Creazione commessa vinta senza filtro fase commerciale','Salvataggio su PostgreSQL con ruolo server','Prezzo canonico e riapertura materiali','Prezzi congelati dopo modifica e archiviazione catalogo','Conflitti e richieste non autorizzate','Incasso iniziale e blocco materiali ordinati','Rimozione persistente ordini salvati in tutti gli stati e dell’ultimo ordine','Materiali, extra, rate, pratiche e fatture invariati durante la rimozione']}));
+ if(process.env.PROCUREMENT_TEST_HOLD==='1'){
+  response=await post({...job,orders:[...original.orders,{id:'saved-mistake',supplierId:'',reference:'Riga aggiunta per errore',status:'Da ordinare'}]});assert.equal(response.status,200);
+  console.log('Fixture UI ready at '+base+'/commesse');
+  await new Promise(resolve=>process.once('SIGINT',resolve));
+ }
 }finally{child.kill('SIGTERM');await once(child,'exit').catch(()=>{});backend.close();await once(backend,'close');await db.close();}
