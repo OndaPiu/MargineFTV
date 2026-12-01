@@ -6,7 +6,8 @@ import {once} from 'node:events';
 const settings=new Map(),writes=[];
 const archive=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
- const filter=name=>{const value=url.searchParams.get(name)?.replace(/^(eq|like)\./,'');return value?.startsWith('"')?JSON.parse(value):value;};
+ // Match the real PostgREST scalar eq/like grammar: wrapping quotes are literal.
+ const filter=name=>url.searchParams.get(name)?.replace(/^(eq|like)\./,'');
  const key=filter('key');
  if(url.pathname!=='/rest/v1/settings'){
   assert.equal(req.method,'GET');assert.ok(['/rest/v1/records','/rest/v1/procurement_jobs','/rest/v1/procurement_catalog'].includes(url.pathname));
@@ -20,7 +21,7 @@ const archive=createServer(async(req,res)=>{
    if(!req.headers.prefer?.includes('ignore-duplicates')||!settings.has(row.key))settings.set(row.key,row.value);
    res.writeHead(201);res.end();return;
   }
-  assert.ok(url.searchParams.get('value').startsWith('like."'));assert.ok(req.url.length<500);
+  assert.ok(url.searchParams.get('value').startsWith('like.{'));assert.ok(req.url.length<500);
   const pattern=filter('value');assert.ok(pattern.endsWith('*'));
   if(settings.get(key)?.startsWith(pattern.slice(0,-1))){settings.set(key,row.value);result=[{value:row.value}];}
  }else result=settings.has(key)?[{value:settings.get(key)}]:[];

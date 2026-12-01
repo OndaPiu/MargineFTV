@@ -14,8 +14,9 @@ export async function compareAndSetSettingRevision(name:string,expectedRevision:
  // Versioned settings serialize revision first. Match this short JSON prefix atomically;
  // putting the entire email text in a URL would exceed gateway limits for long templates.
  if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new Error('Revisione non valida.');
- const filter=(text:string)=>encodeURIComponent('"'+text.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"');
- const rows=await request(`settings?key=eq.${filter(name)}&value=like.${filter('{"revision":'+expectedRevision+',*')}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({value})}) as {value:string}[];return rows.length===1;
+ // eq/like scalar filters use the literal decoded value: extra wrapping quotes
+ // would look for quotes in the stored key/text and falsely report a conflict.
+ const rows=await request(`settings?key=eq.${encodeURIComponent(name)}&value=like.${encodeURIComponent('{"revision":'+expectedRevision+',*')}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({value})}) as {value:string}[];return rows.length===1;
 }
 export async function getRecord(id:string){const rows=await request(`records?select=id,kind,data,version&id=eq.${encodeURIComponent(id)}&limit=1`) as Row[];return rows[0]??null}
 export async function saveRecord(row:Row,expectedVersion?:number){const current=await getRecord(row.id);if(expectedVersion!=null&&(current?.version??0)!==expectedVersion)throw new Error('La pratica è cambiata. Ricarica prima di salvare.');const next={...row,version:(current?.version??0)+1};await upsertRecords([next]);return next}
