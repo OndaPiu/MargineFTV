@@ -7,6 +7,10 @@ import {eligiblePractice,validateJob,validateMaterialChanges,withCompletionDate,
 import {romeDate} from '../../../lib/model';
 import {realPreviewEnabled,realPreviewData} from '../../../lib/procurement-preview';
 import {procurementReadOnly} from '../../../lib/procurement-mode.mjs';
+import {portalConfig} from '../../../lib/customer-portal-store';
+import {installationView} from '../../../lib/customer-portal';
+import {customerNotificationDecision} from '../../../lib/customer-notifications';
+import {firstCustomerEmailSent} from '../../../lib/customer-notification-delivery';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'no-store, private','Vary':'Cookie'};
 const json=(data:unknown,status=200,extra:Record<string,string>={})=>Response.json(data,{status,headers:{...headers,...extra}});
@@ -67,6 +71,7 @@ export async function POST(req:Request){
   if(body.action==='save-job'){
    if(procurementReadOnly())return json({error:'Sezione in lavorazione: le prove non vengono salvate.'},403);
    const job=schema.parse(body.job) as Job;
+   const notifyCustomer=z.boolean().default(true).parse(body.notifyCustomer);
    const [{practices,invoices},jobs]=await Promise.all([commercialData(),allJobs()]);
    const practice=practices.find(p=>p.id===job.practiceId);
    const existing=jobs.find(j=>j.id===job.id);
@@ -78,7 +83,10 @@ export async function POST(req:Request){
    if(dated.completedDate&&dated.completedDate>romeDate())throw new Error('La data effettiva di fine lavori non può essere futura.');
    validateJob(dated,invoices);
    validateMaterialChanges(existing,dated);
-   return json({job:await saveJob(dated)});
+   const portal=await portalConfig(job.id);
+   const config=portal||{plannedDate:'',customerNote:'',updatedAt:''};
+   const notification=customerNotificationDecision({before:existing?installationView(existing,practice,config,''):null,after:installationView(dated,practice,config,''),wasEnabled:portal?.enabled??false,enabled:portal?.enabled??false,notifyCustomer,firstEmailSent:portal?.enabled&&notifyCustomer?await firstCustomerEmailSent(job.id):false});
+   return json({job:await saveJob({...dated,customerNotification:notification}),notification});
   }
   return json({error:'Azione non disponibile.'},400);
  }catch(e){return json({error:e instanceof z.ZodError?'Controlla i campi inseriti: '+e.issues[0]?.message:e instanceof SyntaxError?'Richiesta non valida.':e instanceof Error?e.message:'Operazione non riuscita.'},e instanceof CatalogUpdateError?e.status:400);}

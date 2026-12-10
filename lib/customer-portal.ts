@@ -1,8 +1,9 @@
 import type {Job} from './procurement';
+import type {CustomerNotificationDecision} from './customer-notifications';
 
 export const documentationStatuses=['Da inviare','In preparazione','Inviata'] as const;
 export type DocumentationStatus=typeof documentationStatuses[number];
-export type PortalConfig={token:string;enabled:boolean;plannedDate:string;customerNote:string;documentationStatus?:DocumentationStatus;updatedAt:string};
+export type PortalConfig={token:string;enabled:boolean;plannedDate:string;customerNote:string;documentationStatus?:DocumentationStatus;updatedAt:string;customerNotification?:CustomerNotificationDecision};
 export type InstallationStage={id:string;title:string;state:'done'|'active'|'pending';detail:string};
 export type InstallationView={customerName:string;title:string;summary:string;plannedDate:string;completedDate:string;customerNote:string;updatedAt:string;stages:InstallationStage[]};
 export function documentationStage(status:DocumentationStatus='Da inviare'):InstallationStage{

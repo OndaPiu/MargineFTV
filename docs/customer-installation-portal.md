@@ -19,6 +19,21 @@ Il token casuale di 256 bit è conservato nella tabella `settings`, protetta dal
 
 ## Email: da configurare prima dell'invio
 
+### Regole e salvataggio senza notifica
+
+**Salva senza notifica** è disponibile sia nell'editor della commessa sia nel riquadro **Pagina cliente**. Il salvataggio aggiorna normalmente i dati e la pagina pubblica; sopprime soltanto l'avviso relativo a quella modifica. Un salvataggio normale successivo confronta gli stati correnti, quindi non recupera la correzione silenziosa come notifica arretrata.
+
+La decisione è calcolata sul server, dopo la validazione e prima della scrittura. Nell'editor viene salvata atomicamente nel JSON della commessa tramite la stessa funzione SQL esistente; nel riquadro Pagina cliente è conservata con la configurazione in `settings`. Il client non può impostare direttamente la decisione. Materiali, costi, piano rate e regole operative mantengono le validazioni già esistenti.
+
+- La prima email è eleggibile alla prima attivazione del link personale, non all'apertura dell'editor e non a ogni salvataggio. Creare una commessa non attiva automaticamente la sua pagina.
+- Gli aggiornamenti sono eleggibili solo dopo un primo invio registrato e solo quando cambiano stato o dettaglio di una fase effettivamente visibile al cliente. Prezzi, costi, note interne, date, testo della comunicazione e timestamp da soli non generano un aggiornamento di stato.
+- Un link disattivato non genera avvisi; disattivarlo e riattivarlo non ripete una prima email già registrata.
+- La decisione riguarda esclusivamente il salvataggio corrente. `delivery: not-configured` indica che **non è stato spedito nulla**: non è una coda da svuotare al futuro collegamento SMTP.
+
+`deliverCustomerNotificationOnce` è il punto che il futuro trasporto email dovrà utilizzare: con trasporto assente non scrive prenotazioni e non invia. Con un trasporto esplicitamente fornito, il registro `customer-email-delivery:first:<commessa>` prenota atomicamente il primo invio con inserimento che ignora duplicati; il completamento registra `sent`. Gli aggiornamenti utilizzano la chiave dell'evento per evitare replay. Un esito incerto non viene ritentato automaticamente, per evitare duplicati dopo un timeout. Il registro è protetto dalle stesse regole della tabella `settings` e non viene esposto sulla pagina cliente. Nessun callback SMTP è collegato in questa versione e nessuna variabile attiva da sola gli invii.
+
+Test: `tests/customer-notifications.test.mjs`, `tests/operational-jobs.http.mjs` e `scripts/test-customer-portal.mjs` verificano confronto degli stati, correzione silenziosa persistente, successivo salvataggio normale, protezione del primo invio, concorrenza e assenza di invii o code quando il trasporto non è configurato.
+
 In **Commesse e acquisti → Testi email ai clienti** (`/commesse/testi-email`) si gestiscono oggetto e testo semplice di due modelli globali: primo invio e aggiornamento dello stato. La pagina e la relativa API richiedono la sessione riservata di Commesse e acquisti. Il collegamento è disponibile anche nel riquadro Pagina cliente di ogni commessa.
 
 I testi sono salvati in `settings`, chiave `customer-email-templates:v1`, con revisione e data di aggiornamento. Il salvataggio confronta atomicamente la revisione per evitare di sovrascrivere modifiche di altre sessioni. In modalità anteprima il salvataggio è disabilitato. La lettura iniziale propone due modelli senza scrivere nell'archivio.

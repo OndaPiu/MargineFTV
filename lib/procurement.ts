@@ -1,4 +1,5 @@
 import {normalizeCommercialLabel} from './commercial-stage.mjs';
+import type {CustomerNotificationDecision} from './customer-notifications';
 export type Offer = {
  id:string; supplierId:string|null; supplierName:string; brand:string|null; code:string;
  label:string; description:string; category:string; section:string;
@@ -30,6 +31,7 @@ export type Job={
  extras?:JobExtra[];
  orders:{id:string;supplierId:string;reference:string;status:'Da ordinare'|'Ordinato'|'Consegnato'}[];
  notes:string;
+ customerNotification?:CustomerNotificationDecision;
 };
 export type JobMaterial={id:string;offerId:string;quantity:number;snapshot:MaterialSnapshot};
 export type JobExtra={id:string;documentId:string;description:string;amountCents:number|null;vatIncluded:boolean|null;documentName?:string;supplierId?:string|null;supplierName?:string};
