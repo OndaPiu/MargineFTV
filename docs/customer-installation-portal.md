@@ -17,7 +17,7 @@ Le note interne, i prezzi, le fatture, i margini e i fornitori non vengono espos
 
 Il token casuale di 256 bit è conservato nella tabella `settings`, protetta dalle regole esistenti, ed è indipendente dalle password dell'area riservata. Non scade e sopravvive agli aggiornamenti. Una configurazione viene creata con inserimento che ignora duplicati, per mantenere lo stesso token anche con prime attivazioni simultanee. Non servono nuove tabelle o variabili per questa versione.
 
-## Email: da configurare prima dell'invio
+## Email: prova manuale e invii automatici disattivati
 
 ### Regole e salvataggio senza notifica
 
@@ -38,19 +38,28 @@ In **Commesse e acquisti → Testi email ai clienti** (`/commesse/testi-email`) 
 
 I testi sono salvati in `settings`, chiave `customer-email-templates:v1`, con revisione e data di aggiornamento. Il salvataggio confronta atomicamente la revisione per evitare di sovrascrivere modifiche di altre sessioni. In modalità anteprima il salvataggio è disabilitato. La lettura iniziale propone due modelli senza scrivere nell'archivio.
 
-Segnaposto consentiti: `{{nome_cliente}}`, `{{link_installazione}}`, `{{stato}}`, `{{dettaglio_stato}}`, `{{data_installazione}}`, `{{messaggio_cliente}}`. Il link personale deve essere presente nel corpo di entrambi i modelli. L'anteprima utilizza dati fittizi e rende i contenuti come testo, senza eseguire HTML. I pulsanti permettono di inserire i segnaposto nel punto di scrittura. Salvare i testi non attiva link e non invia email. Il trasporto SMTP e le notifiche automatiche restano da collegare; il futuro destinatario è il campo `customerEmail` della pratica.
+Segnaposto consentiti: `{{nome_cliente}}`, `{{link_installazione}}`, `{{stato}}`, `{{dettaglio_stato}}`, `{{data_installazione}}`, `{{messaggio_cliente}}`. Il link personale deve essere presente nel corpo di entrambi i modelli. L'anteprima utilizza dati fittizi e rende i contenuti come testo, senza eseguire HTML. I pulsanti permettono di inserire i segnaposto nel punto di scrittura. Salvare i testi non attiva link e non invia email. Le notifiche automatiche restano da collegare; il futuro destinatario è il campo `customerEmail` della pratica.
 
 Verifica: `node --experimental-strip-types --test tests/customer-email-templates.test.mjs` e, dopo la build, `node scripts/test-customer-email-templates.mjs` (archivio isolato, nessun invio). Il simulatore tratta i valori scalari dei filtri `eq`/`like` come letterali, come il servizio reale: le virgolette aggiunte intorno a chiave e prefisso JSON provocherebbero un falso conflitto. Per verificare anche questo confine sul servizio reale, `node --experimental-strip-types --env-file=.env.local scripts/test-setting-revision-live.mjs --live` usa esclusivamente una chiave QA casuale e la rimuove al termine; controlla primo salvataggio, testo lungo con accenti, revisione obsoleta e scritture concorrenti senza toccare i modelli cliente.
 
-Questa prima versione **non invia email**. Mittente richiesto: `supportorisparmioenergetico@ondapiu.it`, casella Aruba. Il mittente sarà modificabile dalla configurazione senza cambiare i link cliente.
+### Prova SMTP con Aruba
 
-Per il successivo collegamento SMTP servono:
+Il riquadro **Prova di invio con Aruba** invia soltanto su comando esplicito, con il modello salvato scelto, dati dimostrativi e il link pubblico `/installazione/demo`. Il destinatario è esclusivamente `SMTP_TEST_TO`, letto sul server: la richiesta non può specificare indirizzi, copie o testi alternativi. La prova non attiva pagine cliente e non registra il primo invio di una commessa. Prima si salvano eventuali modifiche ai testi.
 
-- server `smtps.aruba.it`, porta `465`, connessione SSL/TLS;
-- nome utente uguale all'indirizzo completo della casella;
-- password della casella, da inserire come variabile riservata in Vercel;
-- destinatario per ogni cliente e un indirizzo di prova;
-- definizione degli avanzamenti che generano una notifica, con registrazione dell'esito per evitare invii duplicati.
+Variabili di produzione Vercel:
+
+- `SMTP_HOST=smtps.aruba.it`, `SMTP_PORT=465`, `SMTP_SECURE=true`;
+- `SMTP_USER=supportorisparmioenergetico@ondapiu.it`;
+- `SMTP_PASSWORD`: password riservata della casella, oppure password per programmi di posta se richiesta dall'autenticazione in due passaggi;
+- `SMTP_FROM=Onda FTV <supportorisparmioenergetico@ondapiu.it>`;
+- `SMTP_TEST_TO`: indirizzo autorizzato per la prova;
+- `CUSTOMER_EMAILS_ENABLED=false`: obbligatorio per abilitare la prova. Non esiste un collegamento automatico al trasporto SMTP e cambiare questa variabile non attiva gli invii ai clienti.
+
+`/api/customer-email-test` richiede la sessione riservata, verifica l'origine delle scritture e non consente invii in modalità anteprima. Le credenziali non vengono restituite al browser né registrate nei log. La connessione usa TLS con verifica del certificato e autentica la casella prima dell'invio.
+
+Ogni tentativo è prenotato atomicamente in `settings`, chiave `customer-email-test:<UUID>`, con destinatario, modello ed esito. Riutilizzare lo stesso identificativo non ripete l'invio, anche con richieste concorrenti. Gli esiti incerti rimangono bloccati per evitare duplicati; **Verifica esito della prova** legge la registrazione senza spedire. L'accettazione SMTP conferma la presa in carico del server, non la consegna nella casella finale. I registri delle notifiche cliente rimangono separati.
+
+Dopo la build, `node scripts/test-customer-smtp.mjs` verifica il flusso HTTP con un server SMTP TLS locale, credenziali sintetiche e archivio isolato. Richiede OpenSSL (`SMTP_TEST_OPENSSL` per specificarne il percorso); non usa Aruba né invia email reali. Copre autenticazione, destinatario obbligato, modelli salvati, richieste duplicate e concorrenti, errori privi di credenziali e blocco degli invii con flag automatico attivo.
 
 La password non va inserita nel codice o nella pagina cliente. Cambiando casella occorre aggiornare le credenziali; un mittente differente dalla casella autenticata richiede l'autorizzazione prevista da Aruba.
 
