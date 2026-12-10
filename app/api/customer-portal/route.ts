@@ -2,9 +2,15 @@ import {z} from 'zod';
 import {authorized,sameOrigin} from '../../../lib/procurement-auth';
 import {procurementReadOnly} from '../../../lib/procurement-mode.mjs';
 import {portalConfig,portalPreview,savePortalConfig} from '../../../lib/customer-portal-store';
-import {documentationStatuses} from '../../../lib/customer-portal';
+import {documentationStatuses,installationView} from '../../../lib/customer-portal';
+import {getJob} from '../../../lib/procurement-store';
+import {getRecord} from '../../../lib/store';
+import {sendCurrentCustomerNotification} from '../../../lib/customer-automatic-email';
+import {customerAutomaticEmailsEnabled} from '../../../lib/customer-smtp';
+import {firstCustomerEmailSent} from '../../../lib/customer-notification-delivery';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
+export const maxDuration=60;
 const headers={'Cache-Control':'no-store, private','Vary':'Cookie','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'};
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers});
 const jobIdSchema=z.string().min(1).max(300);
@@ -18,7 +24,7 @@ export async function GET(req:Request){
  if(!parsed.success)return json({error:'Commessa non valida.'},400);
  try{
   const config=await portalConfig(parsed.data),preview=await portalPreview(parsed.data,config);
-  return preview?json(result(config,preview)):json({error:'Salva prima la commessa.'},404);
+  return preview?json({...result(config,preview),automaticEmailsEnabled:customerAutomaticEmailsEnabled(),firstEmailSent:await firstCustomerEmailSent(parsed.data)}):json({error:'Salva prima la commessa.'},404);
  }catch{return json({error:'Pagina cliente non disponibile. Riprova.'},503);}
 }
 export async function POST(req:Request){
@@ -31,8 +37,12 @@ export async function POST(req:Request){
   const parsed=inputSchema.safeParse(JSON.parse(text));
   if(!parsed.success)return json({error:'Controlla la data, lo stato della documentazione e la comunicazione (massimo 2000 caratteri).'},400);
   const {jobId,notifyCustomer,...changes}=parsed.data;
-  if(!await portalPreview(jobId,null))return json({error:'Commessa non trovata.'},404);
+  const stored=await getJob(jobId),practice=stored?await getRecord(stored.job.practiceId):null;
+  if(!stored||!practice||practice.kind!=='practice')return json({error:'Commessa non trovata.'},404);
   const config=await savePortalConfig(jobId,changes,notifyCustomer);
-  return json({...result(config,await portalPreview(jobId,config)),notification:config.customerNotification});
+  const preview=installationView(stored.job,practice.data,config,stored.updatedAt);
+  const emailDelivery=preview&&config.customerNotification?await sendCurrentCustomerNotification({jobId,eventId:'portal:'+config.customerNotificationEventId,decision:config.customerNotification,portal:config,view:preview,customerEmail:practice?.data.customerEmail}):{status:'error',message:'Pagina salvata. Invio email non disponibile.'};
+  const firstEmailSent=emailDelivery.status==='sent'&&config.customerNotification?.kind==='first'||await firstCustomerEmailSent(jobId).catch(()=>false);
+  return json({...result(config,preview),notification:config.customerNotification,emailDelivery,automaticEmailsEnabled:customerAutomaticEmailsEnabled(),firstEmailSent});
  }catch(error){return json({error:error instanceof SyntaxError?'Richiesta non valida.':'Modifica non salvata. Riprova.'},error instanceof SyntaxError?400:503);}
 }

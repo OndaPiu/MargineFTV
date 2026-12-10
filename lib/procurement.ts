@@ -15,7 +15,7 @@ export type Catalog = {
  documents:{id:string;name:string;supplierId:string|null;date:string|null;validUntil:string|null;sourceFile:string;pages:number}[];
  offers:Offer[];
 };
-export type OperationalPractice={id:string;name:string;practiceStatus:string;state:string;acceptedDate?:string;customerCode:string;contractCode:string;power:number|null;storage:number|null};
+export type OperationalPractice={id:string;name:string;practiceStatus:string;state:string;acceptedDate?:string;customerEmail?:string;customerCode:string;contractCode:string;power:number|null;storage:number|null};
 export type OperationalInvoice={id:string;number:string;date:string;total:number;paid:boolean|null;practiceId:string|null;source:string};
 export type Installment={
  id:string;kind:'Deposito cauzionale'|'Acconto'|'Saldo';milestone:string;

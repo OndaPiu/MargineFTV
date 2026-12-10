@@ -30,7 +30,7 @@ const archive=createServer(async(req,res)=>{
 archive.listen(0,'127.0.0.1');await once(archive,'listening');
 const port=Number(process.env.EMAIL_TEMPLATES_TEST_PORT||3343),base='http://127.0.0.1:'+port,children=[];
 async function start(appPort,readOnly=false){
- const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(appPort)],{cwd:process.cwd(),env:{...process.env,NODE_ENV:'production',SUPABASE_URL:'http://127.0.0.1:'+archive.address().port,SUPABASE_SERVICE_ROLE_KEY:'fixture-only',PROCUREMENT_ACCESS_PASSWORD:'fixture-password-123',PROCUREMENT_MODE:readOnly?'read-only':'',PROCUREMENT_JOBS_ENABLED:readOnly?'0':'1',PROCUREMENT_LOCAL_PREVIEW:'0'},stdio:['ignore','pipe','pipe']});
+ const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(appPort)],{cwd:process.cwd(),env:{...process.env,CUSTOMER_EMAILS_ENABLED:'false',NODE_ENV:'production',SUPABASE_URL:'http://127.0.0.1:'+archive.address().port,SUPABASE_SERVICE_ROLE_KEY:'fixture-only',PROCUREMENT_ACCESS_PASSWORD:'fixture-password-123',PROCUREMENT_MODE:readOnly?'read-only':'',PROCUREMENT_JOBS_ENABLED:readOnly?'0':'1',PROCUREMENT_LOCAL_PREVIEW:'0'},stdio:['ignore','pipe','pipe']});
  children.push(child);let logs='';child.stdout.on('data',b=>{logs+=b;});child.stderr.on('data',b=>{logs+=b;});
  for(let i=0;i<150;i++){
   if(child.exitCode!==null)throw new Error(logs);

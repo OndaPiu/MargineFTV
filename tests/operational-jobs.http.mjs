@@ -28,7 +28,7 @@ const backend=http.createServer(async(req,res)=>{
  }catch(e){res.writeHead(e.code==='PT409'||e.code==='23505'?409:400);res.end(JSON.stringify({message:e.message}));}
 });
 backend.listen(0,'127.0.0.1');await once(backend,'listening');
-const base='http://127.0.0.1:5196',password=process.env.PROCUREMENT_TEST_PASSWORD||randomBytes(32).toString('hex');const env={...process.env,NODE_ENV:'production',PROCUREMENT_ACCESS_PASSWORD:password,PROCUREMENT_MODE:'read-only',PROCUREMENT_JOBS_ENABLED:'1',SUPABASE_URL:'http://127.0.0.1:'+backend.address().port,SUPABASE_SERVICE_ROLE_KEY:'synthetic-job-key'};
+const base='http://127.0.0.1:5196',password=process.env.PROCUREMENT_TEST_PASSWORD||randomBytes(32).toString('hex');const env={...process.env,CUSTOMER_EMAILS_ENABLED:'false',NODE_ENV:'production',PROCUREMENT_ACCESS_PASSWORD:password,PROCUREMENT_MODE:'read-only',PROCUREMENT_JOBS_ENABLED:'1',SUPABASE_URL:'http://127.0.0.1:'+backend.address().port,SUPABASE_SERVICE_ROLE_KEY:'synthetic-job-key'};
 for(const k of ['PROCUREMENT_CATALOG_GZIP_BASE64','PROCUREMENT_LOCAL_PREVIEW','PROCUREMENT_READ_ONLY_SOURCE_URL'])delete env[k];
 const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','5196'],{env,stdio:['ignore','pipe','pipe']});let logs='';child.stdout.on('data',c=>logs+=c);child.stderr.on('data',c=>logs+=c);
 try{

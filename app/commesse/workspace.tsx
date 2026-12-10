@@ -13,7 +13,7 @@ const dateLabel=(date?:string)=>date?date.split('-').reverse().join('/'):'Da reg
 const eur=(cents:number|null)=>cents===null?'Da quotare':new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:3}).format(cents/100);
 async function post(body:unknown){
  const r=await fetch('/api/procurement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- const data=await r.json() as {error?:string;offer?:Offer;job?:Job};if(!r.ok)throw new Error(data.error||'Operazione non riuscita.');return data;
+ const data=await r.json() as {error?:string;offer?:Offer;job?:Job;emailDelivery?:{message:string}};if(!r.ok)throw new Error(data.error||'Operazione non riuscita.');return data;
 }
 export default function ProcurementWorkspace(){
  const [data,setData]=useState<Data|null>(null),[authenticated,setAuthenticated]=useState(false),[configured,setConfigured]=useState(true);
@@ -64,7 +64,7 @@ export default function ProcurementWorkspace(){
  }
  async function save(notifyCustomer=true){
   if(!editor||readOnly||busy)return;setBusy(true);setError('');
-  try{await post({action:'save-job',notifyCustomer,job:{...editor,materials:(editor.materials||[]).map(({id,offerId,quantity,snapshot})=>({id,offerId,quantity,expectedPriceCents:snapshot.unitPriceCents}))}});setEditor(null);await load();setCatalogNotice(notifyCustomer?'Commessa salvata. L’invio delle email resta da configurare.':'Commessa salvata senza notifica al cliente. La pagina cliente mostra i dati aggiornati.');}catch(e){setError(e instanceof Error?e.message:'Salvataggio non riuscito');}finally{setBusy(false);}
+  try{const result=await post({action:'save-job',notifyCustomer,job:{...editor,materials:(editor.materials||[]).map(({id,offerId,quantity,snapshot})=>({id,offerId,quantity,expectedPriceCents:snapshot.unitPriceCents}))}});setEditor(null);await load();setCatalogNotice(notifyCustomer?'Commessa salvata. '+(result.emailDelivery?.message||''):'Commessa salvata senza notifica al cliente. La pagina cliente mostra i dati aggiornati.');}catch(e){setError(e instanceof Error?e.message:'Salvataggio non riuscito');}finally{setBusy(false);}
  }
  async function saveOffer(original:Offer,changes:Record<string,unknown>){
   if(!data?.catalogEditable)throw new Error('I salvataggi del catalogo non sono ancora abilitati.');

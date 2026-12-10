@@ -11,6 +11,9 @@ import {portalConfig} from '../../../lib/customer-portal-store';
 import {installationView} from '../../../lib/customer-portal';
 import {customerNotificationDecision} from '../../../lib/customer-notifications';
 import {firstCustomerEmailSent} from '../../../lib/customer-notification-delivery';
+import {sendCurrentCustomerNotification} from '../../../lib/customer-automatic-email';
+export const runtime='nodejs';
+export const maxDuration=60;
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'no-store, private','Vary':'Cookie'};
 const json=(data:unknown,status=200,extra:Record<string,string>={})=>Response.json(data,{status,headers:{...headers,...extra}});
@@ -86,7 +89,9 @@ export async function POST(req:Request){
    const portal=await portalConfig(job.id);
    const config=portal||{plannedDate:'',customerNote:'',updatedAt:''};
    const notification=customerNotificationDecision({before:existing?installationView(existing,practice,config,''):null,after:installationView(dated,practice,config,''),wasEnabled:portal?.enabled??false,enabled:portal?.enabled??false,notifyCustomer,firstEmailSent:portal?.enabled&&notifyCustomer?await firstCustomerEmailSent(job.id):false});
-   return json({job:await saveJob({...dated,customerNotification:notification}),notification});
+   const saved=await saveJob({...dated,customerNotification:notification});
+   const emailDelivery=await sendCurrentCustomerNotification({jobId:job.id,eventId:'job:'+saved.version,decision:notification,portal,view:installationView(saved,practice,config,''),customerEmail:practice.customerEmail});
+   return json({job:saved,notification,emailDelivery});
   }
   return json({error:'Azione non disponibile.'},400);
  }catch(e){return json({error:e instanceof z.ZodError?'Controlla i campi inseriti: '+e.issues[0]?.message:e instanceof SyntaxError?'Richiesta non valida.':e instanceof Error?e.message:'Operazione non riuscita.'},e instanceof CatalogUpdateError?e.status:400);}

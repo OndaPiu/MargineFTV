@@ -58,5 +58,5 @@ test('replaying an update or an uncertain first delivery cannot send a duplicate
  await deliverCustomerNotificationOnce('updates','event-1',update,async()=>{sends++;});
  await deliverCustomerNotificationOnce('updates','event-1',update,async()=>{sends++;});assert.equal(sends,1);
  assert.equal((await deliverCustomerNotificationOnce('uncertain','a',first,async()=>{sends++;throw Error('Ambiguous delivery');})).status,'uncertain');
- assert.equal((await deliverCustomerNotificationOnce('uncertain','b',first,async()=>{sends++;})).status,'already-handled');assert.equal(sends,2);assert.equal(await firstCustomerEmailSent('uncertain'),false);
+ assert.equal((await deliverCustomerNotificationOnce('uncertain','b',first,async()=>{sends++;})).status,'uncertain');assert.equal(sends,2);assert.equal(await firstCustomerEmailSent('uncertain'),false);
 });

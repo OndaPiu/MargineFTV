@@ -4,6 +4,7 @@ import {createPortalToken,matchesPortalToken,portalJobId} from './customer-porta
 import {installationView,type PortalConfig} from './customer-portal';
 import {customerNotificationDecision} from './customer-notifications';
 import {firstCustomerEmailSent} from './customer-notification-delivery';
+import {createHash} from 'node:crypto';
 
 const settingKey=(jobId:string)=>'customer-portal:'+jobId;
 export async function portalConfig(jobId:string):Promise<PortalConfig|null>{
@@ -35,6 +36,7 @@ export async function savePortalConfig(jobId:string,changes:Pick<PortalConfig,'e
  const config={...existing,...changes,updatedAt:new Date().toISOString()};
  const after=installationView(context.job,context.practice,config,context.updatedAt);
  config.customerNotification=customerNotificationDecision({before,after,wasEnabled:existing.enabled,enabled:config.enabled,notifyCustomer,firstEmailSent:config.enabled&&notifyCustomer?await firstCustomerEmailSent(jobId):false});
+ config.customerNotificationEventId=createHash('sha256').update(JSON.stringify([jobId,existing.updatedAt,context.job.version,after.stages])).digest('hex');
  await setSetting(settingKey(jobId),JSON.stringify(config));
  return config;
 }

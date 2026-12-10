@@ -28,6 +28,7 @@ function TemplateEditor({id,title,description,value,onChange,disabled}:{id:strin
 export default function EmailTemplatesEditor(){
  const [saved,setSaved]=useState<Data|null>(null),[draft,setDraft]=useState<CustomerEmailTemplates|null>(null);
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const [automaticEmailsEnabled,setAutomaticEmailsEnabled]=useState<boolean|null>(null);
  useEffect(()=>{
   const controller=new AbortController();
   void fetch('/api/customer-email-templates',{cache:'no-store',signal:controller.signal}).then(async response=>{
@@ -51,10 +52,10 @@ export default function EmailTemplatesEditor(){
  return <div className={styles.page}>
   <header className={styles.header}><Link href="/" className={styles.brand}>onda<span>ftv</span></Link><span>Area riservata · Commesse e acquisti</span></header>
   <main className={styles.main}><a href="/commesse" className={styles.back}>← Torna a Commesse e acquisti</a><p className={styles.kicker}>COMUNICAZIONI AI CLIENTI</p><h1>Testi email ai clienti</h1><p className={styles.intro}>Personalizza il primo invio e gli aggiornamenti dell’installazione. Un unico modello per ogni tipo di email, valido per tutti i clienti.</p>
-   <div className={styles.info}><b>Testi comuni e prova di invio</b><p>Qui salvi i modelli. Le email automatiche ai clienti sono disattivate. Il salvataggio non invia email e non attiva i link cliente.</p></div>
+   <div className={styles.info}><b>Testi comuni e prova di invio</b><p>Qui salvi i modelli. {automaticEmailsEnabled===null?'Verifica stato invii in corso.':automaticEmailsEnabled?'Email automatiche attive per le nuove attivazioni e i cambi di avanzamento, secondo le regole della commessa.':'Le email automatiche ai clienti sono disattivate.'} Il salvataggio dei testi non invia email e non attiva i link cliente.</p></div>
    <p className={styles.help}>I segnaposto vengono sostituiti con i dati della singola commessa. Mantieni <code>{'{{link_installazione}}'}</code> nel testo: ogni cliente riceverà il proprio link, sempre uguale nel tempo. Puoi usare i pulsanti sotto il testo per inserire i segnaposto. Scrivi in testo semplice.</p>
    {error&&<p role="alert" className={styles.error}>{error}</p>}{notice&&<p role="status" className={styles.success}>{notice}</p>}
-   <SmtpTestPanel canSend={Boolean(saved?.canSave&&draft&&valid&&!dirty&&!busy)}/>
+   <SmtpTestPanel canSend={Boolean(saved?.canSave&&draft&&valid&&!dirty&&!busy)} onMode={setAutomaticEmailsEnabled}/>
    {!draft&&!error&&<p role="status">Caricamento testi…</p>}
    {draft&&saved&&<form onSubmit={save}>
     {!saved.canSave&&<p className={styles.info}>Modalità anteprima: puoi consultare i testi. Il salvataggio è disabilitato.</p>}

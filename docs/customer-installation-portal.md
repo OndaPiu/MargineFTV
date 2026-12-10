@@ -17,7 +17,7 @@ Le note interne, i prezzi, le fatture, i margini e i fornitori non vengono espos
 
 Il token casuale di 256 bit è conservato nella tabella `settings`, protetta dalle regole esistenti, ed è indipendente dalle password dell'area riservata. Non scade e sopravvive agli aggiornamenti. Una configurazione viene creata con inserimento che ignora duplicati, per mantenere lo stesso token anche con prime attivazioni simultanee. Non servono nuove tabelle o variabili per questa versione.
 
-## Email: prova manuale e invii automatici disattivati
+## Email: invii automatici e prova manuale
 
 ### Regole e salvataggio senza notifica
 
@@ -28,9 +28,15 @@ La decisione è calcolata sul server, dopo la validazione e prima della scrittur
 - La prima email è eleggibile alla prima attivazione del link personale, non all'apertura dell'editor e non a ogni salvataggio. Creare una commessa non attiva automaticamente la sua pagina.
 - Gli aggiornamenti sono eleggibili solo dopo un primo invio registrato e solo quando cambiano stato o dettaglio di una fase effettivamente visibile al cliente. Prezzi, costi, note interne, date, testo della comunicazione e timestamp da soli non generano un aggiornamento di stato.
 - Un link disattivato non genera avvisi; disattivarlo e riattivarlo non ripete una prima email già registrata.
-- La decisione riguarda esclusivamente il salvataggio corrente. `delivery: not-configured` indica che **non è stato spedito nulla**: non è una coda da svuotare al futuro collegamento SMTP.
+- La decisione riguarda esclusivamente il salvataggio corrente. Il campo storico `notification.delivery: not-configured` appartiene alla sola decisione preliminare; l'esito effettivo è nella risposta separata `emailDelivery`. Non esiste una coda di decisioni precedenti da svuotare all'attivazione SMTP.
 
-`deliverCustomerNotificationOnce` è il punto che il futuro trasporto email dovrà utilizzare: con trasporto assente non scrive prenotazioni e non invia. Con un trasporto esplicitamente fornito, il registro `customer-email-delivery:first:<commessa>` prenota atomicamente il primo invio con inserimento che ignora duplicati; il completamento registra `sent`. Gli aggiornamenti utilizzano la chiave dell'evento per evitare replay. Un esito incerto non viene ritentato automaticamente, per evitare duplicati dopo un timeout. Il registro è protetto dalle stesse regole della tabella `settings` e non viene esposto sulla pagina cliente. Nessun callback SMTP è collegato in questa versione e nessuna variabile attiva da sola gli invii.
+`sendCurrentCustomerNotification` collega i soli salvataggi riusciti di commessa e pagina cliente ad Aruba quando `CUSTOMER_EMAILS_ENABLED=true`, con scritture abilitate e fuori dai deploy Preview. L'invio è atteso nella richiesta, dopo il completamento del salvataggio: un errore email non annulla i dati e viene segnalato separatamente nell'interfaccia. Letture, aperture delle pagine, salvataggi dei testi e pubblicazioni non spediscono nulla.
+
+Il destinatario è esclusivamente `customerEmail` della pratica collegata alla commessa, validato come singolo indirizzo. I modelli globali salvati sono compilati con nome, fasi pubbliche cambiate, comunicazione cliente, data prevista e link personale stabile del dominio `fotovoltaico.ondapiu.it`. Prezzi, margini, ordini interni e credenziali non vengono inclusi. Prima di spedire viene ricontrollato che il link sia ancora attivo.
+
+`deliverCustomerNotificationOnce` prenota atomicamente il primo invio in `settings`, chiave `customer-email-delivery:first:<commessa>`, mediante inserimento che ignora duplicati; l'accettazione SMTP registra `sent`, destinatario, identificativo del messaggio e data. Gli aggiornamenti usano una chiave dell'evento: versione della commessa salvata oppure impronta della transizione della pagina cliente. Richieste concorrenti o ripetute non duplicano la stessa email. Gli esiti incerti rimangono bloccati, senza ritentativi automatici. Il registro è protetto e non è esposto sulla pagina cliente.
+
+Con variabile assente o falsa non si invia né si prenota alcuna email. L'attivazione non spedisce arretrati: le pagine già attive senza primo invio registrato lo segnalano nel riquadro; per inviare l'invito si verifica Email cliente, poi si disattiva e riattiva il link. Il link rimane uguale e un invito già inviato non viene ripetuto. Un indirizzo mancante o configurazione non valida non consuma il primo invio.
 
 Test: `tests/customer-notifications.test.mjs`, `tests/operational-jobs.http.mjs` e `scripts/test-customer-portal.mjs` verificano confronto degli stati, correzione silenziosa persistente, successivo salvataggio normale, protezione del primo invio, concorrenza e assenza di invii o code quando il trasporto non è configurato.
 
@@ -38,7 +44,7 @@ In **Commesse e acquisti → Testi email ai clienti** (`/commesse/testi-email`) 
 
 I testi sono salvati in `settings`, chiave `customer-email-templates:v1`, con revisione e data di aggiornamento. Il salvataggio confronta atomicamente la revisione per evitare di sovrascrivere modifiche di altre sessioni. In modalità anteprima il salvataggio è disabilitato. La lettura iniziale propone due modelli senza scrivere nell'archivio.
 
-Segnaposto consentiti: `{{nome_cliente}}`, `{{link_installazione}}`, `{{stato}}`, `{{dettaglio_stato}}`, `{{data_installazione}}`, `{{messaggio_cliente}}`. Il link personale deve essere presente nel corpo di entrambi i modelli. L'anteprima utilizza dati fittizi e rende i contenuti come testo, senza eseguire HTML. I pulsanti permettono di inserire i segnaposto nel punto di scrittura. Salvare i testi non attiva link e non invia email. Le notifiche automatiche restano da collegare; il futuro destinatario è il campo `customerEmail` della pratica.
+Segnaposto consentiti: `{{nome_cliente}}`, `{{link_installazione}}`, `{{stato}}`, `{{dettaglio_stato}}`, `{{data_installazione}}`, `{{messaggio_cliente}}`. Il link personale deve essere presente nel corpo di entrambi i modelli. L'anteprima utilizza dati fittizi e rende i contenuti come testo, senza eseguire HTML. I pulsanti permettono di inserire i segnaposto nel punto di scrittura. Salvare i testi non attiva link e non invia email.
 
 Verifica: `node --experimental-strip-types --test tests/customer-email-templates.test.mjs` e, dopo la build, `node scripts/test-customer-email-templates.mjs` (archivio isolato, nessun invio). Il simulatore tratta i valori scalari dei filtri `eq`/`like` come letterali, come il servizio reale: le virgolette aggiunte intorno a chiave e prefisso JSON provocherebbero un falso conflitto. Per verificare anche questo confine sul servizio reale, `node --experimental-strip-types --env-file=.env.local scripts/test-setting-revision-live.mjs --live` usa esclusivamente una chiave QA casuale e la rimuove al termine; controlla primo salvataggio, testo lungo con accenti, revisione obsoleta e scritture concorrenti senza toccare i modelli cliente.
 
@@ -53,13 +59,13 @@ Variabili di produzione Vercel:
 - `SMTP_PASSWORD`: password riservata della casella, oppure password per programmi di posta se richiesta dall'autenticazione in due passaggi;
 - `SMTP_FROM=Onda FTV <supportorisparmioenergetico@ondapiu.it>`;
 - `SMTP_TEST_TO`: indirizzo autorizzato per la prova;
-- `CUSTOMER_EMAILS_ENABLED=false`: obbligatorio per abilitare la prova. Non esiste un collegamento automatico al trasporto SMTP e cambiare questa variabile non attiva gli invii ai clienti.
+- `CUSTOMER_EMAILS_ENABLED=true`: abilita le notifiche dei nuovi salvataggi secondo le regole sopra. `false` disattiva gli invii automatici; la prova manuale resta disponibile in entrambi i casi e continua a usare soltanto `SMTP_TEST_TO`.
 
 `/api/customer-email-test` richiede la sessione riservata, verifica l'origine delle scritture e non consente invii in modalità anteprima. Le credenziali non vengono restituite al browser né registrate nei log. La connessione usa TLS con verifica del certificato e autentica la casella prima dell'invio.
 
 Ogni tentativo è prenotato atomicamente in `settings`, chiave `customer-email-test:<UUID>`, con destinatario, modello ed esito. Riutilizzare lo stesso identificativo non ripete l'invio, anche con richieste concorrenti. Gli esiti incerti rimangono bloccati per evitare duplicati; **Verifica esito della prova** legge la registrazione senza spedire. L'accettazione SMTP conferma la presa in carico del server, non la consegna nella casella finale. I registri delle notifiche cliente rimangono separati.
 
-Dopo la build, `node scripts/test-customer-smtp.mjs` verifica il flusso HTTP con un server SMTP TLS locale, credenziali sintetiche e archivio isolato. Richiede OpenSSL (`SMTP_TEST_OPENSSL` per specificarne il percorso); non usa Aruba né invia email reali. Copre autenticazione, destinatario obbligato, modelli salvati, richieste duplicate e concorrenti, errori privi di credenziali e blocco degli invii con flag automatico attivo.
+Dopo la build, `node scripts/test-customer-smtp.mjs` verifica i flussi HTTP con un server SMTP TLS locale, credenziali sintetiche e archivio isolato. Richiede OpenSSL (`SMTP_TEST_OPENSSL` per specificarne il percorso); non usa Aruba né invia email reali. Copre destinatari separati per prova e clienti, primo invio, aggiornamenti lavori e documentazione, richieste concorrenti, correzioni silenziose, nessun invio arretrato o su lettura, recupero dell'email mancante, link invariati, errori SMTP senza perdita del salvataggio e blocco in anteprima.
 
 La password non va inserita nel codice o nella pagina cliente. Cambiando casella occorre aggiornare le credenziali; un mittente differente dalla casella autenticata richiede l'autorizzazione prevista da Aruba.
 

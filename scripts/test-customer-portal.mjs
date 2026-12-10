@@ -30,7 +30,7 @@ const archive=createServer(async(req,res)=>{
 archive.listen(0,'127.0.0.1');await once(archive,'listening');
 const appPort=Number(process.env.PORTAL_TEST_PORT||3327),base='http://127.0.0.1:'+appPort;
 const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(appPort)],{
- cwd:process.cwd(),env:{...process.env,NODE_ENV:'production',SUPABASE_URL:'http://127.0.0.1:'+archive.address().port,SUPABASE_SERVICE_ROLE_KEY:'fixture-key',PROCUREMENT_ACCESS_PASSWORD:'fixture-password-123',PROCUREMENT_MODE:'',PROCUREMENT_JOBS_ENABLED:'1',PROCUREMENT_LOCAL_PREVIEW:'0'},stdio:['ignore','pipe','pipe']
+ cwd:process.cwd(),env:{...process.env,CUSTOMER_EMAILS_ENABLED:'false',NODE_ENV:'production',SUPABASE_URL:'http://127.0.0.1:'+archive.address().port,SUPABASE_SERVICE_ROLE_KEY:'fixture-key',PROCUREMENT_ACCESS_PASSWORD:'fixture-password-123',PROCUREMENT_MODE:'',PROCUREMENT_JOBS_ENABLED:'1',PROCUREMENT_LOCAL_PREVIEW:'0'},stdio:['ignore','pipe','pipe']
 });
 let logs='';child.stdout.on('data',b=>{logs+=b;});child.stderr.on('data',b=>{logs+=b;});
 try{

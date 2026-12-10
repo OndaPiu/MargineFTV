@@ -4,7 +4,8 @@ export type CustomerNotificationDecision={
  mode:'normal'|'silent';kind:'first'|'update'|null;
  reason:'silent'|'inactive'|'already-invited'|'unchanged'|'awaiting-first-email'|'first-activation'|'stage-change';
  changedStages:string[];
- // A decision describes this save only; it is never a backlog to send after SMTP is enabled.
+ // Policy alone never sends. The API's separate emailDelivery result records the actual attempt.
+ // This decision describes this save only; it is never a backlog to send after SMTP is enabled.
  delivery:'not-configured';
 };
 type Context={before:InstallationView|null;after:InstallationView;wasEnabled:boolean;enabled:boolean;firstEmailSent:boolean;notifyCustomer:boolean};
